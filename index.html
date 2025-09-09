@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Brampton Innovation Triad Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.7.1/chart.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --color-bg: #f3f4f6;
+            --color-bg-gradient: #e5e7eb;
+            --color-text-primary: #1f2937;
+            --color-text-secondary: #4b5563;
+            --color-card-bg: rgba(255, 255, 255, 0.8);
+            --color-border: #d1d5db;
+            --color-primary: #6366f1;
+            --color-primary-hover: #4f46e5;
+            --color-secondary: #e5e7eb;
+            --color-secondary-hover: #d1d5db;
+            --color-secondary-text: #374151;
+            --color-highlight: #fbbf24;
+            --color-map-road: #d1d5db;
+            --color-map-label: #4b5563; /* Darker for light mode */
+        }
+
+        .dark-theme {
+            --color-bg: #0a102a;
+            --color-bg-gradient: #1a203c;
+            --color-text-primary: #e0e0e0;
+            --color-text-secondary: #9ca3af;
+            --color-card-bg: rgba(26, 32, 60, 0.8);
+            --color-border: #2a3158;
+            --color-primary: #6366f1;
+            --color-primary-hover: #818cf8;
+            --color-secondary: #2a3158;
+            --color-secondary-hover: #3c4372;
+            --color-secondary-text: #e0e0e0;
+            --color-highlight: #ffab40;
+            --color-map-road: #2a3158;
+            --color-map-label: #a5b4fc; /* Brighter for dark mode */
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--color-bg);
+            background-image: radial-gradient(var(--color-bg-gradient) 1px, transparent 1px);
+            background-size: 20px 20px;
+            color: var(--color-text-primary);
+            transition: background-color 0.3s, color 0.3s;
+        }
+        .dashboard-card {
+            background-color: var(--color-card-bg);
+            backdrop-filter: blur(10px);
+            border-radius: 0.75rem;
+            border: 1px solid var(--color-border);
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+        }
+        .dashboard-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            border-color: var(--color-primary);
+        }
+        .map-region {
+            transition: all 0.3s ease;
+            cursor: pointer;
+            stroke: var(--color-bg);
+            stroke-width: 2;
+            opacity: 0.85;
+        }
+        .map-region:hover, .map-region.active {
+            opacity: 1;
+            transform: scale(1.02);
+            filter: brightness(1.05);
+            stroke: var(--color-highlight);
+            stroke-width: 3;
+        }
+        .filter-btn {
+            background-color: var(--color-secondary);
+            color: var(--color-secondary-text);
+            transition: all 0.2s ease;
+        }
+        .filter-btn:hover {
+             background-color: var(--color-secondary-hover);
+        }
+        .filter-btn.active {
+            background-color: var(--color-primary);
+            color: #ffffff;
+            font-weight: 600;
+            box-shadow: 0 0 15px rgba(99, 102, 241, 0.5);
+        }
+        .kpi-gauge-bg {
+            stroke: var(--color-secondary);
+        }
+        .kpi-gauge-fg {
+            stroke: #22c55e; /* Green gauge FG */
+            transition: stroke-dashoffset 1s ease-out;
+            filter: drop-shadow(0 0 5px rgba(34, 197, 94, 0.5));
+        }
+        .modal {
+            background-color: rgba(229, 231, 235, 0.8);
+        }
+        .dark-theme .modal {
+            background-color: rgba(10, 16, 42, 0.8);
+        }
+        .tool-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            transition: all 0.2s ease;
+        }
+        .tool-btn:hover {
+            transform: scale(1.05);
+        }
+        #comms-output strong, .diaspora-accordion-content p > strong {
+            color: #4f46e5;
+        }
+        .dark-theme #comms-output strong, .dark-theme .diaspora-accordion-content p > strong {
+            color: #a5b4fc;
+        }
+        .accordion-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.5s ease-out;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="p-4 sm:p-6 md:p-8">
+    <div id="app" class="max-w-screen-2xl mx-auto">
+
+        <!-- Header -->
+        <header class="mb-8 flex justify-between items-start">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 bg-indigo-600 rounded-lg flex items-center justify-center">
+                     <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                </div>
+                <div>
+                    <h1 class="text-3xl sm:text-4xl font-extrabold">Brampton Innovation Triad</h1>
+                    <p class="text-md sm:text-lg" style="color: var(--color-text-secondary)">Canada’s Emerging City of Applied Innovation</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <button id="theme-toggle" class="p-2 rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500" style="background-color: var(--color-secondary);">
+                    <svg id="theme-icon-light" class="w-6 h-6 text-yellow-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                    <svg id="theme-icon-dark" class="w-6 h-6 text-indigo-400 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- Filters -->
+        <div id="filters" class="mb-8 p-4 dashboard-card flex flex-col sm:flex-row flex-wrap gap-4 items-center justify-between">
+            <div class="flex flex-wrap gap-2 justify-center">
+                <span class="font-semibold self-center mr-2 text-sm sm:text-base">Filter by Horizon:</span>
+                <button class="filter-btn px-3 sm:px-4 py-2 rounded-md text-sm" data-filter="horizon" data-value="90d">90 Days</button>
+                <button class="filter-btn active px-3 sm:px-4 py-2 rounded-md text-sm" data-filter="horizon" data-value="1y">1 Year</button>
+                <button class="filter-btn px-3 sm:px-4 py-2 rounded-md text-sm" data-filter="horizon" data-value="5y">5 Years</button>
+                <button class="filter-btn px-3 sm:px-4 py-2 rounded-md text-sm" data-filter="horizon" data-value="10y">10 Years</button>
+            </div>
+            <div>
+                <select id="corridor-filter" class="filter-btn w-full sm:w-auto px-4 py-2 rounded-md text-sm appearance-none focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <option value="all">All Innovation Corridors</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Main Grid - NEW ADAPTIVE LAYOUT -->
+        <main class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
+            
+            <section class="dashboard-card p-4 md:p-6 md:col-span-2 xl:col-span-2 xl:row-span-2 flex flex-col min-h-[400px] sm:min-h-[500px]">
+                <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+                    <svg class="w-6 h-6" style="color: var(--color-primary);" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                    Interactive Corridor Map
+                    <button onclick="showInfo('map')" class="text-gray-400 hover:text-indigo-600 ml-auto">
+                       <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" /></svg>
+                    </button>
+                </h2>
+                <div id="map-container" class="flex-grow flex items-center justify-center relative rounded-lg overflow-hidden" style="background-color: var(--color-bg-gradient);">
+                    <svg viewBox="0 0 500 400" class="w-full h-full">
+                        <title>Brampton Innovation Corridors Map</title>
+                        <defs>
+                            <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+                                <feGaussianBlur stdDeviation="5" result="coloredBlur"/>
+                                <feMerge>
+                                    <feMergeNode in="coloredBlur"/>
+                                    <feMergeNode in="SourceGraphic"/>
+                                </feMerge>
+                            </filter>
+                        </defs>
+                        <path d="M250 0 V 400" stroke="var(--color-map-road)" stroke-width="6" id="main-hurontario" />
+                        <text x="255" y="15" fill="var(--color-map-label)" font-size="8" class="font-bold">Main / Hurontario</text>
+                         <path d="M340 0 V 400" stroke="var(--color-map-road)" stroke-width="4" />
+                        <text x="345" y="395" fill="var(--color-map-label)" font-size="8" class="font-bold">Hwy 410</text>
+                        <path d="M0 170 H 500" stroke="var(--color-map-road)" stroke-width="6" id="queen-st" />
+                        <text x="5" y="165" fill="var(--color-map-label)" font-size="8" class="font-bold">Queen St</text>
+                         <path d="M0 350 Q 250 360 500 350" stroke="var(--color-map-road)" stroke-width="6" id="hwy407" fill="none"/>
+                        <text x="250" y="365" fill="var(--color-map-label)" font-size="10" class="font-bold" text-anchor="middle">407 ETR</text>
+                        <path id="map-northwest" data-corridor="Northwest HQ & Logistics District" class="map-region" d="M10,10 L170,10 L170,150 L10,150 Z" fill="#312e81" />
+                        <path id="map-east" data-corridor="Brampton East Food & Supply Chain Corridor" class="map-region" d="M360,10 L490,10 L490,150 L360,150 Z" fill="#a5b4fc"/>
+                        <path id="map-downtown" data-corridor="Downtown Innovation & Entertainment Core" class="map-region" d="M180,140 L320,140 L320,225 L180,225 Z" fill="#6366f1" filter="url(#glow)"/>
+                        <path id="map-shoppers" data-corridor="Shoppers World / South Brampton Innovation District" class="map-region" d="M180,255 L320,255 L320,330 L180,330 Z" fill="#818cf8"/>
+                        <path id="map-southwest" data-corridor="Southwest Advanced Manufacturing & CleanTech Gateway" class="map-region" d="M10,180 L170,180 L170,330 L10,330 Z" fill="#c4b5fd"/>
+                        <path id="map-queen" data-corridor="Queen Street Health & Life Sciences Corridor" class="map-region" d="M360,180 L490,180 L490,330 L360,330 Z" fill="#e0e7ff" />
+                         <text fill="white" font-size="12" class="pointer-events-none font-semibold" text-anchor="middle">
+                             <tspan x="90" y="75">Northwest HQ &</tspan>
+                             <tspan x="90" y="90">Logistics District</tspan>
+                        </text>
+                        <text fill="#1e1b4b" font-size="11" class="pointer-events-none font-semibold" text-anchor="middle">
+                             <tspan x="425" y="75">Brampton East</tspan>
+                             <tspan x="425" y="88">Food & Supply Chain</tspan>
+                        </text>
+                         <text fill="#312e81" font-size="12" class="pointer-events-none font-semibold" text-anchor="middle">
+                             <tspan x="425" y="245">Queen St Health</tspan>
+                             <tspan x="425" y="260">& Life Sciences</tspan>
+                        </text>
+                        <text fill="white" font-size="12" font-weight="bold" class="pointer-events-none" text-anchor="middle">
+                             <tspan x="250" y="175">Downtown</tspan>
+                             <tspan x="250" y="192">Core</tspan>
+                        </text>
+                        <text fill="white" font-size="12" font-weight="bold" class="pointer-events-none" text-anchor="middle">
+                             <tspan x="250" y="285">Shoppers World</tspan>
+                             <tspan x="250" y="302">Innov. District</tspan>
+                        </text>
+                        <text fill="#312e81" font-size="12" class="pointer-events-none font-semibold" text-anchor="middle">
+                             <tspan x="90" y="245">Southwest</tspan>
+                             <tspan x="90" y="260">Advanced Mfg.</tspan>
+                        </text>
+                    </svg>
+                </div>
+            </section>
+
+            <div id="narrative-box" class="dashboard-card p-6 bg-gradient-to-br from-indigo-500 to-purple-600 text-white md:col-span-2 xl:col-span-1">
+                <h3 id="narrative-title" class="text-lg font-bold mb-2"></h3>
+                <p class="text-sm" id="narrative-text"></p>
+            </div>
+            
+            <section class="dashboard-card p-4 sm:p-6 md:col-span-2 xl:col-span-1 xl:row-span-2 flex flex-col">
+                <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+                     <svg class="w-6 h-6" style="color: var(--color-primary);" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                    Key Performance Indicators
+                    <button onclick="showInfo('kpi')" class="text-gray-400 hover:text-indigo-600 ml-auto">
+                       <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" /></svg>
+                    </button>
+                </h2>
+                <div id="kpi-container" class="space-y-4 flex-grow overflow-y-auto no-scrollbar"></div>
+            </section>
+            
+            <section id="corridor-details" class="dashboard-card p-4 sm:p-6 md:col-span-2">
+                <h2 class="text-xl font-bold mb-4" id="corridor-name">Select a Corridor</h2>
+                <div id="corridor-content">
+                    <p style="color: var(--color-text-secondary);">Click on a region in the map to view details about its anchor institutions, specializations, and key projects.</p>
+                </div>
+            </section>
+            
+            <section class="dashboard-card p-4 sm:p-6 md:col-span-2">
+                <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+                    <svg class="w-6 h-6" style="color: var(--color-primary);" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                    Investment & Funding
+                    <button onclick="showInfo('funding')" class="text-gray-400 hover:text-indigo-600 ml-auto">
+                       <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" /></svg>
+                    </button>
+                </h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    <div>
+                        <h3 id="funding-chart-title" class="font-semibold mb-2" style="color: var(--color-text-primary);">Funding Mix</h3>
+                        <canvas id="funding-chart"></canvas>
+                    </div>
+                    <div id="finance-details" class="space-y-4 self-center"></div>
+                </div>
+            </section>
+
+            <section class="dashboard-card p-4 sm:p-6 flex flex-col">
+                <h2 id="priorities-title" class="text-xl font-bold mb-4 flex items-center gap-2">
+                    <svg class="w-6 h-6" style="color: var(--color-primary);" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15.59 14.37a6 6 0 01-5.84 7.38v-4.8m5.84-2.58a14.98 14.98 0 006.16-12.12A14.98 14.98 0 009.63 2.25c-2.59 1.9-3.97 4.88-3.97 8.25 0 1.48.31 2.88.87 4.14m6.16-12.12a14.98 14.98 0 015.84 7.38m-5.84-7.38a14.98 14.98 0 00-5.84 7.38m5.84-7.38L15.59 14.37m0 0l4.242 4.242" /></svg>
+                    Quick Win Opportunities
+                </h2>
+                <div id="priorities-list" class="space-y-2"></div>
+            </section>
+            
+            <section class="dashboard-card p-4 sm:p-6">
+                   <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+                    <svg class="w-6 h-6" style="color: var(--color-primary);" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                    Tools & Simulators
+                    <button onclick="showInfo('tools')" class="text-gray-400 hover:text-indigo-600 ml-auto">
+                       <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" /></svg>
+                    </button>
+                </h2>
+                   <div class="grid grid-cols-2 gap-4">
+                    <button class="tool-btn bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded" onclick="openModal('talent-pipeline-modal')"><svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z" /></svg>Talent</button>
+                    <button class="tool-btn bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded" onclick="openModal('diaspora-modal')"><svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM4.332 8.027a6.012 6.012 0 011.912-2.706C6.512 5.73 6.974 6 7.5 6A1.5 1.5 0 019 7.5V8a2 2 0 004 0 2 2 0 011.523-1.943A5.977 5.977 0 0116 10c0 .34-.028.675-.083 1H15a2 2 0 00-2 2v2.197A5.973 5.973 0 0110 16v-2a2 2 0 00-2-2 2 2 0 01-2-2 2 2 0 00-1.668-1.973z" clip-rule="evenodd" /></svg>Diaspora</button>
+                    <button class="tool-btn bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-2 px-4 rounded" onclick="openModal('scenario-modal')"><svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M2 10a8 8 0 018-8v8h8a8 8 0 11-16 0z" /><path d="M12 2.252A8.014 8.014 0 0117.748 8H12V2.252z" /></svg>Simulator</button>
+                    <button class="tool-btn bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded" onclick="openModal('comms-modal')"><svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" /><path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" /></svg>Comms</button>
+                </div>
+            </section>
+            
+            <section class="dashboard-card p-4 sm:p-6">
+                <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+                     <svg class="w-6 h-6" style="color: var(--color-primary);" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    Interactive Risk Heatmap
+                    <button onclick="openModal('risk-info-modal')" class="text-gray-400 hover:text-indigo-600 ml-auto">
+                       <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                         <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
+                       </svg>
+                    </button>
+                </h2>
+                <div id="risk-heatmap-container" class="relative w-full">
+                       <div class="flex items-center w-full">
+                        <div class="transform -rotate-90 whitespace-nowrap -translate-x-4 font-bold text-sm tracking-wider">IMPACT</div>
+                        <div class="flex-grow">
+                            <div class="grid grid-cols-[auto,1fr] gap-x-2 gap-y-1">
+                                <div class="text-right font-semibold text-xs self-center h-12 flex items-center">High</div>
+                                <div id="risk-row-high" class="grid grid-cols-3 gap-2"></div>
+                                <div class="text-right font-semibold text-xs self-center h-12 flex items-center">Med</div>
+                                <div id="risk-row-medium" class="grid grid-cols-3 gap-2"></div>
+                                <div class="text-right font-semibold text-xs self-center h-12 flex items-center">Low</div>
+                                <div id="risk-row-low" class="grid grid-cols-3 gap-2"></div>
+                                <div></div>
+                                <div class="grid grid-cols-3 gap-2 text-center font-semibold text-xs mt-1">
+                                    <div>Low</div>
+                                    <div>Med</div>
+                                    <div>High</div>
+                                </div>
+                            </div>
+                            <div class="text-center mt-2 font-bold text-sm tracking-wider">LIKELIHOOD</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- Footer -->
+        <footer class="mt-12 text-center text-sm" style="color: var(--color-text-secondary);">
+            <p>Created by Ryan Elcock &copy; 2025</p>
+        </footer>
+
+        <!-- Modals -->
+        <div id="talent-pipeline-modal" class="modal fixed inset-0 z-50 hidden items-center justify-center p-4">
+            <div class="dashboard-card w-full max-w-4xl p-6 relative">
+                 <button onclick="closeModal('talent-pipeline-modal')" class="absolute top-4 right-4 text-gray-500 hover:text-gray-800 text-3xl font-bold z-10">&times;</button>
+                 <h2 class="text-2xl font-bold mb-2 text-center">Talent Pipeline Flow</h2>
+                 <p id="talent-narrative" class="text-center text-sm text-indigo-600 mb-6 max-w-3xl mx-auto"></p>
+                 <div class="flex flex-col sm:flex-row items-center justify-between text-center gap-4 sm:gap-2">
+                    <div class="p-3 bg-gray-200 rounded-lg w-full sm:w-auto">High School</div>
+                    <div class="text-3xl text-blue-500 sm:rotate-0 rotate-90">&rarr;</div>
+                    <div class="p-3 bg-blue-200 rounded-lg w-full sm:w-auto">Sheridan College<br/><span class="text-blue-700 text-xs">Applied Learning</span></div>
+                    <div class="text-3xl text-indigo-500 sm:rotate-0 rotate-90">&rarr;</div>
+                    <div class="p-3 bg-indigo-200 rounded-lg w-full sm:w-auto">Algoma University<br/><span class="text-indigo-700 text-xs">Data/AI/Cyber</span></div>
+                    <div class="text-3xl text-purple-500 sm:rotate-0 rotate-90">&rarr;</div>
+                    <div class="p-3 bg-purple-200 rounded-lg w-full sm:w-auto">TMU Med School<br/><span class="text-purple-700 text-xs">Health Innovation</span></div>
+                    <div class="text-3xl text-green-500 sm:rotate-0 rotate-90">&rarr;</div>
+                    <div class="p-3 bg-green-200 rounded-lg w-full sm:w-auto">Jobs & Startups<br/><span class="text-green-700 text-xs">Retention</span></div>
+                 </div>
+            </div>
+        </div>
+
+        <div id="diaspora-modal" class="modal fixed inset-0 z-50 hidden items-center justify-center p-4">
+            <div class="dashboard-card w-full max-w-3xl p-6 relative">
+                <button onclick="closeModal('diaspora-modal')" class="absolute top-4 right-4 text-gray-500 hover:text-gray-800 text-3xl font-bold z-10">&times;</button>
+                <h2 class="text-2xl font-bold mb-4">Global/Diaspora Linkages</h2>
+                <div id="diaspora-modal-content-wrapper" class="overflow-y-auto max-h-[75vh] no-scrollbar">
+                       <div id="diaspora-narrative" class="p-3 mb-4 rounded-lg bg-indigo-100 border border-indigo-200 text-sm text-indigo-800"></div>
+                    <div id="diaspora-modal-content" class="space-y-2"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="scenario-modal" class="modal fixed inset-0 z-50 hidden items-center justify-center p-4">
+            <div class="dashboard-card w-full max-w-4xl p-6 relative">
+                 <button onclick="closeModal('scenario-modal')" class="absolute top-4 right-4 text-gray-500 hover:text-gray-800 text-3xl font-bold z-10">&times;</button>
+                <h2 class="text-2xl font-bold mb-4 text-center">Scenario Simulator</h2>
+                <div id="scenario-modal-content-wrapper" class="overflow-y-auto max-h-[75vh] no-scrollbar">
+                    <div id="scenario-modal-content" class="space-y-6">
+                        <div class="p-4 rounded-lg" style="background-color: var(--color-secondary); border: 1px solid var(--color-border)">
+                            <h3 class="font-bold text-lg" style="color: var(--color-primary)">Strategic Foresight Tool</h3>
+                            <p id="simulator-explanation" class="text-sm mt-1" style="color: var(--color-text-secondary)">This simulator models the potential impact of key strategic levers on Brampton's economic outcomes. Use the sliders to explore how targeted investments in <span class="font-bold">talent retention</span> and <span class="font-bold">R&D</span> can accelerate growth.</p>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                            <div class="space-y-6">
+                                <div class="flex items-center gap-4">
+                                    <div class="w-12 h-12 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center flex-shrink-0"><svg class="w-7 h-7" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z" /></svg></div>
+                                    <div class="flex-1">
+                                        <label for="retention-slider" class="block mb-1 text-sm font-medium">Graduate Retention (%)</label>
+                                        <input id="retention-slider" type="range" min="30" max="70" value="50" class="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer">
+                                        <div class="text-center mt-1"><span id="retention-value" class="font-bold text-lg" style="color: var(--color-primary);">50%</span></div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-4">
+                                     <div class="w-12 h-12 bg-green-100 text-green-600 rounded-lg flex items-center justify-center flex-shrink-0"><svg class="w-7 h-7" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd" /></svg></div>
+                                    <div class="flex-1">
+                                        <label for="investment-slider" class="block mb-1 text-sm font-medium">Private R&D Investment ($M)</label>
+                                        <input id="investment-slider" type="range" min="50" max="1000" value="500" class="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer">
+                                        <div class="text-center mt-1"><span id="investment-value" class="font-bold text-lg" style="color: var(--color-primary);">$500M</span></div>
+                                    </div>
+                                </div>
+                            </div>
+                             <div class="p-4 rounded-lg h-full flex flex-col justify-center" style="background-color: var(--color-secondary);">
+                                <h3 class="font-semibold text-center text-lg" style="color: var(--color-text-primary);">Simulated KPI Impact</h3>
+                                <div id="scenario-output" class="mt-4 text-green-600 text-center grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="comms-modal" class="modal fixed inset-0 z-50 hidden items-center justify-center p-4">
+            <div class="dashboard-card w-full max-w-2xl p-6 relative flex flex-col">
+                 <button onclick="closeModal('comms-modal')" class="absolute top-4 right-4 text-gray-500 hover:text-gray-800 text-3xl font-bold z-10">&times;</button>
+                 <h2 class="text-2xl font-bold mb-4">Communications Toolkit</h2>
+                 <div class="flex flex-col sm:flex-row gap-4 mb-4 items-center">
+                    <div class="flex-1 flex flex-col sm:flex-row gap-4 w-full">
+                        <button class="filter-btn active w-full sm:w-auto px-4 py-2 rounded-md" onclick="generateComms('investor', event)">Investor One-Pager</button>
+                        <button class="filter-btn w-full sm:w-auto px-4 py-2 rounded-md" onclick="generateComms('council', event)">Council Summary</button>
+                    </div>
+                    <button id="copy-comms-btn" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-md w-full sm:w-auto flex items-center justify-center gap-2">
+                        <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M7 3a1 1 0 000 2h6a1 1 0 100-2H7zM4 7a1 1 0 011-1h10a1 1 0 110 2H5a1 1 0 01-1-1zM5 11a1 1 0 011-1h8a1 1 0 110 2H6a1 1 0 01-1-1zM5 15a1 1 0 011-1h4a1 1 0 110 2H6a1 1 0 01-1-1z" /></svg>
+                        <span id="copy-comms-text">Copy</span>
+                    </button>
+                 </div>
+                 <div id="comms-output" class="w-full flex-grow rounded-md p-4 text-sm overflow-y-auto max-h-[50vh] no-scrollbar" style="background-color: var(--color-bg-gradient); color: var(--color-text-secondary);"></div>
+            </div>
+        </div>
+
+        <div id="risk-details-modal" class="modal fixed inset-0 z-50 hidden items-center justify-center p-4">
+            <div class="dashboard-card w-full max-w-2xl p-6 relative">
+                <button onclick="closeModal('risk-details-modal')" class="absolute top-4 right-4 text-gray-500 hover:text-gray-800 text-3xl font-bold z-10">&times;</button>
+                <h2 id="risk-modal-title" class="text-2xl font-bold mb-4">Risk Details</h2>
+                <div id="risk-modal-content-wrapper" class="overflow-y-auto max-h-[75vh] no-scrollbar">
+                    <div id="risk-modal-content" class="space-y-4"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="risk-info-modal" class="modal fixed inset-0 z-50 hidden items-center justify-center p-4">
+            <div class="dashboard-card w-full max-w-lg p-6 relative">
+                <button onclick="closeModal('risk-info-modal')" class="absolute top-4 right-4 text-gray-500 hover:text-gray-800 text-3xl font-bold z-10">&times;</button>
+                 <div id="risk-info-modal-content-wrapper" class="overflow-y-auto max-h-[75vh] no-scrollbar">
+                       <div id="risk-info-modal-content" class="space-y-4">
+                        <h2 class="text-2xl font-bold mb-4">About the Risk Heatmap</h2>
+                        <div class="space-y-2" style="color: var(--color-text-secondary);">
+                            <p>This heatmap is a strategic tool designed to visualize the risk landscape for the Brampton Innovation Triad.</p>
+                            <ul class="list-disc list-inside space-y-2">
+                                <li><strong>Axes:</strong> Risks are plotted based on their potential <strong>Impact</strong> on project goals (High, Medium, Low) and the <strong>Likelihood</strong> of them occurring.</li>
+                                <li><strong>Color Coding:</strong> Cells are colored from green (low risk) to red (high risk) to provide an immediate visual assessment of the most critical challenges.</li>
+                                <li><strong>Dynamic & Interactive:</strong> The heatmap is fully dynamic. It updates in real-time based on the selected <strong>Innovation Corridor</strong> and <strong>Time Horizon</strong>, showing you the most relevant risks for your specific query. Click on any cell to see detailed information about the risks within that category.</li>
+                            </ul>
+                        </div>
+                    </div>
+                 </div>
+            </div>
+        </div>
+        
+        <!-- NEW GENERIC INFO MODAL -->
+        <div id="info-modal" class="modal fixed inset-0 z-50 hidden items-center justify-center p-4">
+            <div class="dashboard-card w-full max-w-lg p-6 relative">
+                <button onclick="closeModal('info-modal')" class="absolute top-4 right-4 text-gray-500 hover:text-gray-800 text-3xl font-bold z-10">&times;</button>
+                <div class="overflow-y-auto max-h-[75vh] no-scrollbar">
+                    <h2 id="info-modal-title" class="text-2xl font-bold mb-4"></h2>
+                    <div id="info-modal-content" class="space-y-2" style="color: var(--color-text-secondary);"></div>
+                </div>
+            </div>
+        </div>
+
+
+    </div>
+
+    <script>
+    const data = {
+        corridors: [
+            {name: "Downtown Innovation & Entertainment Core", anchor: "Algoma University", narrative: "The heart of Brampton's renewal, merging digital innovation with a vibrant cultural scene. This corridor is the city's command center for cybersecurity, data science, and eSports, creating a 24/7 hub for talent, entertainment, and entrepreneurship.", simulationFactors: { startupMultiplier: 1.4, vacancyMultiplier: 1.5 }, talent_narrative: "The pipeline is geared towards producing top-tier talent in cybersecurity, data analytics, and game development, directly feeding the high-tech firms and creative industries anchoring the Downtown Core.", diaspora_narrative: "Global diaspora networks are crucial for sourcing international tech talent and creating export opportunities for Brampton's burgeoning gaming and cybersecurity startups in the Downtown Core.", specialization: ["Data/AI", "Cybersecurity", "eSports/Gaming", "Entrepreneurship", "Entertainment"], key_projects: ["Centre for Innovation", "Riverwalk", "Cybersecure Catalyst", "eSports + Entertainment Arena"]},
+            {name: "Shoppers World / South Brampton Innovation District", anchor: "Sheridan College", narrative: "A future-forward district where applied research meets community-focused innovation. Anchored by Sheridan College, this area will pioneer HealthTech and Retail-Tech solutions in a redeveloped, transit-connected smart community.", simulationFactors: { startupMultiplier: 1.2, vacancyMultiplier: 1.1 }, talent_narrative: "Focuses on applied skills in health-tech, smart retail, and sustainable community development, with Sheridan College providing hands-on learning experiences for the next generation of innovators.", diaspora_narrative: "This district's HealthTech focus is amplified by diaspora communities who can help pilot and champion multicultural health solutions, creating a unique testbed for global healthcare products.", specialization: ["HealthTech", "Retail-Tech", "Applied Learning", "Smart Community"], key_projects: ["Shoppers World Redevelopment", "HealthTech Sandbox", "Hurontario LRT Terminus"]},
+            {name: "Queen Street Health & Life Sciences Corridor", anchor: "TMU School of Medicine", narrative: "Positioned to become a global leader in multicultural health innovation. With the new TMU School of Medicine and Peel Memorial, this corridor will be a powerhouse for MedTech, digital health, and life sciences R&D, tailored to a diverse population.", simulationFactors: { startupMultiplier: 1.5, vacancyMultiplier: 1.2 }, talent_narrative: "The TMU School of Medicine anchors a specialized talent pipeline for medical professionals, biotech researchers, and digital health specialists, aiming to solve global health challenges.", diaspora_narrative: "Serves as a global hub, attracting medical professionals and researchers from diaspora communities worldwide to collaborate on groundbreaking life sciences research and clinical trials.", specialization: ["MedTech", "Digital Health", "Biotech Services", "Multicultural Health Innovation"], key_projects: ["TMU Med School", "Peel Memorial Expansion", "Med Data Commons"]},
+            {name: "Northwest HQ & Logistics District", anchor: "Corporate HQs", narrative: "Brampton's corporate command center and a hub for next-generation supply chain management. This district leverages its cluster of corporate headquarters to drive innovation in logistics, FinTech, and enterprise technology.", simulationFactors: { startupMultiplier: 0.8, vacancyMultiplier: 1.0 }, talent_narrative: "Aims to attract and retain corporate leadership and specialized talent in FinTech, supply chain management, and enterprise software through dedicated skills academies and corporate partnerships.", diaspora_narrative: "Brampton's diaspora networks provide invaluable links to international markets, creating opportunities for local HQs to build global supply chains and attract foreign direct investment in FinTech.", specialization: ["Corporate HQs", "Supply Chain Orchestration", "Fintech/Insurtech"], key_projects: ["HQ Skills Academy", "Supply Chain Command Hub"]},
+            {name: "Southwest Advanced Manufacturing & CleanTech Gateway", anchor: "Sheridan CAMDT", narrative: "The engine of Brampton's future industrial economy. This corridor is dedicated to advanced manufacturing, robotics, and CleanTech, anchored by major investments in EV production and a world-class center for automation.", simulationFactors: { startupMultiplier: 1.1, vacancyMultiplier: 0.9 }, talent_narrative: "Develops a highly skilled workforce in robotics, automation, and CleanTech fabrication through Sheridan's Centre for Advanced Manufacturing and Design Technologies (CAMDT).", diaspora_narrative: "Connects Brampton's advanced manufacturing sector with international partners, leveraging diaspora business owners to facilitate technology transfer and create resilient global supply chains.", specialization: ["Robotics", "Automation", "EV/Aerospace", "CleanTech Fabrication"], key_projects: ["Stellantis EV Retooling", "Magna EV Components Plant", "Robotics Test Cell"]},
+            {name: "Brampton East Food & Supply Chain Corridor", anchor: "Food & Logistics Industry", narrative: "A critical node in Canada's supply chain, this corridor is innovating in food processing, cold-chain logistics, and packaging. It leverages Brampton's diversity to become a leader in diaspora-focused food manufacturing.", simulationFactors: { startupMultiplier: 0.9, vacancyMultiplier: 0.9 }, talent_narrative: "Cultivates expertise in food science, cold-chain logistics, and sustainable packaging, supporting a vital sector with deep local and global connections.", diaspora_narrative: "Leverages deep cultural ties to open global export markets for locally produced foods, while also attracting international investment into Brampton's food processing and logistics sectors.", specialization: ["Food Processing", "Cold Chain Logistics", "Diaspora Food Manufacturing"], key_projects: ["Lululemon Distribution Hub", "Cold-Chain Pop-up", "Packaging Labs"]}
+        ],
+        kpis: [
+            // --- 90-DAY QUICK WIN KPIS (CORRIDOR-SPECIFIC) ---
+            {"metric": "CFI Tenant Inquiries", "baseline": 0, "target": 50, "current": 35, "corridors": ["Downtown Innovation & Entertainment Core"], "horizons": ["90d"]},
+            {"metric": "HealthTech Sandbox Apps", "baseline": 0, "target": 20, "current": 15, "corridors": ["Shoppers World / South Brampton Innovation District"], "horizons": ["90d"]},
+            {"metric": "Med-Tech Partnerships", "baseline": 5, "target": 15, "current": 8, "corridors": ["Queen Street Health & Life Sciences Corridor"], "horizons": ["90d"]},
+            {"metric": "Micro-Credential Enrollment", "baseline": 0, "target": 100, "current": 45, "corridors": ["Northwest HQ & Logistics District"], "horizons": ["90d"]},
+            {"metric": "SME Automation Consults", "baseline": 0, "target": 25, "current": 18, "corridors": ["Southwest Advanced Manufacturing & CleanTech Gateway"], "horizons": ["90d"]},
+            {"metric": "Cold-Chain Pop-up Users", "baseline": 0, "target": 10, "current": 7, "corridors": ["Brampton East Food & Supply Chain Corridor"], "horizons": ["90d"]},
+
+            // --- 1-YEAR KPIS (CORRIDOR-SPECIFIC) ---
+            {"metric": "CFI Lease Agreements", "baseline": 0, "target": 10, "current": 4, "corridors": ["Downtown Innovation & Entertainment Core"], "horizons": ["1y"]},
+            {"metric": "Community Engagement Score", "baseline": 50, "target": 90, "current": 75, "corridors": ["Shoppers World / South Brampton Innovation District"], "horizons": ["1y"]},
+            {"metric": "Med Data Commons Partners", "baseline": 2, "target": 10, "current": 6, "corridors": ["Queen Street Health & Life Sciences Corridor"], "horizons": ["1y"]},
+            {"metric": "New Corporate Partnerships", "baseline": 2, "target": 8, "current": 5, "corridors": ["Northwest HQ & Logistics District"], "horizons": ["1y"]},
+            {"metric": "Robotics Test Cell Projects", "baseline": 0, "target": 40, "current": 25, "corridors": ["Southwest Advanced Manufacturing & CleanTech Gateway"], "horizons": ["1y"]},
+            {"metric": "Food SME Growth Rate (%)", "baseline": 5, "target": 15, "current": 11, "corridors": ["Brampton East Food & Supply Chain Corridor"], "horizons": ["1y"]},
+
+            // --- 5-YEAR KPIS (CORRIDOR-SPECIFIC) ---
+            {"metric": "Downtown Office Vacancy (%)", "baseline": 18, "target": 12, "current": 15, "invert": true, "corridors": ["Downtown Innovation & Entertainment Core"], "horizons": ["5y"]},
+            {"metric": "Digital Media Revenue ($M)", "baseline": 50, "target": 250, "current": 120, "corridors": ["Downtown Innovation & Entertainment Core"], "horizons": ["5y"]},
+            {"metric": "Phase 1 Residential Occupancy (%)", "baseline": 0, "target": 95, "current": 60, "corridors": ["Shoppers World / South Brampton Innovation District"], "horizons": ["5y"]},
+            {"metric": "HealthTech Startups Launched", "baseline": 0, "target": 25, "current": 10, "corridors": ["Shoppers World / South Brampton Innovation District"], "horizons": ["5y"]},
+            {"metric": "MedTech Patents Filed", "baseline": 1, "target": 20, "current": 8, "corridors": ["Queen Street Health & Life Sciences Corridor"], "horizons": ["5y"]},
+            {"metric": "TMU Research Grants ($M)", "baseline": 5, "target": 50, "current": 20, "corridors": ["Queen Street Health & Life Sciences Corridor"], "horizons": ["5y"]},
+            {"metric": "New Corporate HQs", "baseline": 0, "target": 3, "current": 2, "corridors": ["Northwest HQ & Logistics District"], "horizons": ["5y"]},
+            {"metric": "Logistics Efficiency Gain (%)", "baseline": 0, "target": 5, "current": 3, "corridors": ["Northwest HQ & Logistics District"], "horizons": ["5y"]},
+            {"metric": "CleanTech Jobs Created", "baseline": 50, "target": 1000, "current": 400, "corridors": ["Southwest Advanced Manufacturing & CleanTech Gateway"], "horizons": ["5y"]},
+            {"metric": "Automation Adoption Rate (%)", "baseline": 15, "target": 40, "current": 25, "corridors": ["Southwest Advanced Manufacturing & CleanTech Gateway"], "horizons": ["5y"]},
+            {"metric": "Food Processing Automation (%)", "baseline": 10, "target": 30, "current": 20, "corridors": ["Brampton East Food & Supply Chain Corridor"], "horizons": ["5y"]},
+            {"metric": "Cold-Chain Capacity (sq. ft.)", "baseline": 100000, "target": 500000, "current": 250000, "corridors": ["Brampton East Food & Supply Chain Corridor"], "horizons": ["5y"]},
+            
+            // --- 10-YEAR KPIS (CORRIDOR-SPECIFIC) ---
+            {"metric": "Cybersecurity Firms in Core", "baseline": 5, "target": 25, "current": 15, "corridors": ["Downtown Innovation & Entertainment Core"], "horizons": ["10y"]},
+            {"metric": "Tech Grad Retention (%)", "baseline": 25, "target": 55, "current": 40, "corridors": ["Downtown Innovation & Entertainment Core"], "horizons": ["10y"]},
+            {"metric": "Public Transit Utilization Incr. (%)", "baseline": 0, "target": 25, "current": 15, "corridors": ["Shoppers World / South Brampton Innovation District"], "horizons": ["10y"]},
+            {"metric": "Medical Grads Retained (%)", "baseline": 10, "target": 40, "current": 25, "corridors": ["Queen Street Health & Life Sciences Corridor"], "horizons": ["10y"]},
+            {"metric": "FinTech Investment ($M)", "baseline": 10, "target": 100, "current": 50, "corridors": ["Northwest HQ & Logistics District"], "horizons": ["10y"]},
+            {"metric": "EV Component Production Vol.", "baseline": 0, "target": 500000, "current": 200000, "corridors": ["Southwest Advanced Manufacturing & CleanTech Gateway"], "horizons": ["10y"]},
+            {"metric": "Engineering Grad Retention (%)", "baseline": 20, "target": 50, "current": 35, "corridors": ["Southwest Advanced Manufacturing & CleanTech Gateway"], "horizons": ["10y"]},
+            {"metric": "Diaspora Food Export Value ($M)", "baseline": 5, "target": 50, "current": 25, "corridors": ["Brampton East Food & Supply Chain Corridor"], "horizons": ["10y"]}
+        ],
+        risks: [
+            // --- GLOBAL RISKS (Apply to all corridors) ---
+            {"risk": "Global Economic Slowdown", "likelihood": "Medium", "impact": "High", "mitigation": "Sector diversification, focus on resilient industries like healthcare and food supply.", "corridors": ["all"], "horizons": ["1y", "5y"]},
+            {"risk": "Regional Talent Leakage to Toronto/Waterloo", "likelihood": "High", "impact": "High", "mitigation": "Implement aggressive graduate retention incentives; create unique local job opportunities (e.g., CFI, MedTech hub).", "corridors": ["all"], "horizons": ["5y", "10y"]},
+            {"risk": "Capital Shortfalls for Public Infrastructure", "likelihood": "Medium", "impact": "High", "mitigation": "Active pursuit of Public-Private Partnership (P3) models; phased delivery of large projects like Riverwalk.", "corridors": ["all"], "horizons": ["1y", "5y", "10y"]},
+            
+            // --- DOWNTOWN CORE ---
+            {"risk": "Slow permit approvals for Riverwalk", "likelihood": "Medium", "impact": "Medium", "mitigation": "Dedicated city staff liaison for the project.", "corridors": ["Downtown Innovation & Entertainment Core"], "horizons": ["90d", "1y"]},
+            {"risk": "Initial tenant acquisition for CFI is slow", "likelihood": "Medium", "impact": "High", "mitigation": "Aggressive marketing, anchor tenant incentive programs.", "corridors": ["Downtown Innovation & Entertainment Core"], "horizons": ["1y", "5y"]},
+            {"risk": "Competing municipalities launch stronger eSports initiatives", "likelihood": "Medium", "impact": "High", "mitigation": "Secure long-term partnerships with major eSports leagues and sponsors.", "corridors": ["Downtown Innovation & Entertainment Core"], "horizons": ["10y"]},
+
+            // --- SHOPPERS WORLD ---
+            {"risk": "Community pushback on redevelopment density", "likelihood": "Medium", "impact": "Medium", "mitigation": "Proactive community advisory panels and transparent communication.", "corridors": ["Shoppers World / South Brampton Innovation District"], "horizons": ["1y", "5y"]},
+            {"risk": "Transit integration with LRT is delayed", "likelihood": "Medium", "impact": "High", "mitigation": "Close collaboration with Metrolinx and provincial partners.", "corridors": ["Shoppers World / South Brampton Innovation District"], "horizons": ["5y"]},
+
+            // --- QUEEN ST HEALTH ---
+            {"risk": "Regulatory delays for MedTech lab setups", "likelihood": "Low", "impact": "Medium", "mitigation": "Pre-approved lab typologies and a dedicated municipal support team.", "corridors": ["Queen Street Health & Life Sciences Corridor"], "horizons": ["90d", "1y"]},
+            {"risk": "Failure to commercialize research into local startups", "likelihood": "High", "impact": "High", "mitigation": "Create a dedicated venture fund and incubator program linked to TMU and Sheridan.", "corridors": ["Queen Street Health & Life Sciences Corridor"], "horizons": ["10y"]},
+
+            // --- NORTHWEST HQ ---
+            {"risk": "Key corporate tenants downsize office footprint", "likelihood": "Medium", "impact": "Medium", "mitigation": "Promote flexible office models and attract new high-growth companies.", "corridors": ["Northwest HQ & Logistics District"], "horizons": ["1y", "5y"]},
+            {"risk": "Failure to build a robust local FinTech talent pipeline", "likelihood": "High", "impact": "High", "mitigation": "Deep partnerships with Algoma and Sheridan for specialized curriculum development.", "corridors": ["Northwest HQ & Logistics District"], "horizons": ["10y"]},
+
+            // --- SOUTHWEST MFG ---
+            {"risk": "Supply chain disruptions for EV retooling", "likelihood": "High", "impact": "Medium", "mitigation": "Work with provincial/federal partners to expedite cross-border logistics; promote local sourcing.", "corridors": ["Southwest Advanced Manufacturing & CleanTech Gateway"], "horizons": ["1y"]},
+            {"risk": "Lack of skilled trades talent for automation roles", "likelihood": "High", "impact": "High", "mitigation": "Launch targeted 'upskilling' programs with Sheridan CAMDT and local unions.", "corridors": ["Southwest Advanced Manufacturing & CleanTech Gateway"], "horizons": ["5y", "10y"]},
+
+            // --- BRAMPTON EAST ---
+            {"risk": "Volatility in food commodity prices", "likelihood": "High", "impact": "Medium", "mitigation": "Support SMEs in developing hedging strategies and diversifying suppliers.", "corridors": ["Brampton East Food & Supply Chain Corridor"], "horizons": ["1y"]},
+            {"risk": "Inadequate cold-chain infrastructure", "likelihood": "Medium", "impact": "Medium", "mitigation": "Incentivize private sector investment in new cold storage facilities.", "corridors": ["Brampton East Food & Supply Chain Corridor"], "horizons": ["5y"]}
+        ],
+        quickWins: [
+            {project: "Brampton eSports Week", id: "qw-esports", corridor: "Downtown Innovation & Entertainment Core", objective: "Launch a week-long festival and tournament in partnership with Algoma University to brand the Downtown Core as a major eSports hub.", impact: "Drives significant youth engagement and downtown foot traffic, attracting potential investors in the creative and digital media sectors."},
+            {project: "HealthTech Sandbox", id: "qw-healthtech", corridor: "Shoppers World / South Brampton Innovation District", objective: "Launch a 3-month pilot program with Sheridan College and local clinics, providing startups access to anonymized health data and clinical validation pathways.", impact: "Onboards a pilot cohort of 5-10 HealthTech startups, creating a compelling case study for future investment in the Health & Life Sciences Corridor."},
+            {project: "Med Data Commons Pilot", id: "qw-meddata", corridor: "Queen Street Health & Life Sciences Corridor", objective: "Create a secure, ethical data-sharing platform with TMU Med School and William Osler Health System, focused on multicultural health data.", impact: "Positions Brampton as a unique leader in health equity research, attracting specialized R&D and global partnerships."},
+            {project: "Automation & Robotics Test Cell", id: "qw-robotics", corridor: "Southwest Advanced Manufacturing & CleanTech Gateway", objective: "Establish a shared, accessible robotics and automation test facility for local SMEs in partnership with Sheridan CAMDT.", impact: "Accelerates technology adoption for local manufacturers, increasing their productivity and competitiveness on a global scale."},
+            {project: "HQ Skills Academy", id: "qw-hq", corridor: "Northwest HQ & Logistics District", objective: "Co-design and launch two micro-credential programs with major corporate HQs in the Northwest District to address specific, immediate talent gaps.", impact: "Demonstrates a responsive and collaborative approach to talent development, strengthening partnerships with key employers and aiding in talent retention."},
+            {project: "Cold-Chain Pop-up", id: "qw-coldchain", corridor: "Brampton East Food & Supply Chain Corridor", objective: "Launch a pilot logistics hub for small- to medium-sized diaspora food businesses to test market demand and streamline distribution.", impact: "Validates the business case for a larger, permanent facility, while supporting local entrepreneurs and enhancing Brampton's food supply chain."}
+        ],
+        strategicMilestones: [
+            // Existing Milestones
+            {id: 'sm-1', project: 'Complete TMU Med School Construction', corridor: "Queen Street Health & Life Sciences Corridor", objective: 'Finish construction and begin accepting first student cohort.', impact: 'Solidifies Brampton as a major hub for medical education and research, attracting top-tier talent.', horizon: '5y'},
+            {id: 'sm-2', project: 'Full CFI Occupancy', corridor: "Downtown Innovation & Entertainment Core", objective: 'Achieve 95% occupancy with a mix of startups, scale-ups, and corporate innovation arms.', impact: 'Creates a self-sustaining innovation ecosystem in the downtown core.', horizon: '5y'},
+            
+            // Northwest HQ & Logistics District
+            {id: 'sm-nw-5y', project: 'Supply Chain Command Hub Launch', corridor: "Northwest HQ & Logistics District", objective: 'Establish a fully operational, data-driven logistics command center to optimize regional goods movement.', impact: 'Dramatically increases supply chain efficiency, attracting major logistics and e-commerce players.', horizon: '5y'},
+            {id: 'sm-nw-10y', project: 'Global FinTech Hub Status', corridor: "Northwest HQ & Logistics District", objective: 'Attract 3+ major international FinTech firms to establish Canadian HQs in Brampton.', impact: 'Positions Brampton as a key node in the Toronto-Waterloo FinTech corridor, creating high-value jobs.', horizon: '10y'},
+            
+            // Brampton East Food & Supply Chain Corridor
+            {id: 'sm-be-5y', project: 'Automated Food Processing Hub', corridor: "Brampton East Food & Supply Chain Corridor", objective: 'Develop a shared-use, automated food processing and packaging facility for local SMEs.', impact: 'Allows local food producers to scale up, access new markets, and increase export capacity.', horizon: '5y'},
+            {id: 'sm-be-10y', project: 'Global Food Export Leader', corridor: "Brampton East Food & Supply Chain Corridor", objective: 'Become a top 5 Canadian municipality for value-added and diaspora-focused food exports.', impact: 'Creates a resilient, high-growth industrial sector with strong global brand recognition.', horizon: '10y'},
+
+            // Southwest Advanced Manufacturing & CleanTech Gateway
+            {id: 'sm-sw-5y', project: 'EV Battery Gigafactory Operational', corridor: "Southwest Advanced Manufacturing & CleanTech Gateway", objective: 'Complete construction and begin full-scale operations of a major EV battery manufacturing plant.', impact: 'Anchors a comprehensive EV supply chain in Ontario, creating thousands of direct and indirect jobs.', horizon: '5y'},
+            {id: 'sm-sw-10y', project: 'CleanTech R&D Centre of Excellence', corridor: "Southwest Advanced Manufacturing & CleanTech Gateway", objective: 'Establish a nationally recognized R&D center for green hydrogen and circular economy technologies.', impact: 'Makes Brampton a leader in the next generation of industrial innovation and sustainable technology.', horizon: '10y'},
+
+            // Shoppers World / South Brampton Innovation District
+            {id: 'sm-swd-5y', project: 'Smart Community Phase 1 Complete', corridor: "Shoppers World / South Brampton Innovation District", objective: 'Finish the first residential/commercial phase of the redeveloped site, fully integrated with smart city tech.', impact: 'Provides a living lab for new urban technologies and sets a new standard for mixed-use development in Canada.', horizon: '5y'},
+            {id: 'sm-swd-10y', project: 'Integrated HealthTech Ecosystem', corridor: "Shoppers World / South Brampton Innovation District", objective: 'Fully integrate the HealthTech Sandbox with Peel Memorial & TMU Med School, creating a seamless patient-to-researcher data pipeline.', impact: 'Accelerates medical innovation and commercialization, improving health outcomes and creating a unique economic driver.', horizon: '10y'},
+            
+            // Queen Street Health & Life Sciences Corridor
+            {id: 'sm-qs-10y', project: 'Global Leader in Multicultural Health', corridor: "Queen Street Health & Life Sciences Corridor", objective: 'Establish Brampton as a top 5 global destination for multicultural health research, clinical trials, and MedTech commercialization.', impact: 'Attracts significant international R&D investment, creates a world-class talent pool, and delivers breakthrough health solutions for diverse populations worldwide.', horizon: '10y'}
+        ],
+        finance: {
+            "90d": [{category: "Public", share: 80}, {category: "Private", share: 20}, {category: "PPP/Innovative", share: 0}],
+            "1y": [{category: "Public", share: 60}, {category: "Private", share: 35}, {category: "PPP/Innovative", share: 5}],
+            "5y": [{category: "Public", share: 40}, {category: "Private", share: 40}, {category: "PPP/Innovative", share: 20}],
+            "10y": [{category: "Public", share: 30}, {category: "Private", share: 45}, {category: "PPP/Innovative", share: 25}],
+            sources: [
+                {category: "Public", items: ["City Capital Budget", "Provincial Med School Funding", "Federal R&D Grants"]},
+                {category: "Private", items: ["Developer Investments", "Corporate HQ Capital", "Philanthropy (e.g. Orlando Corp $25M)"]},
+                {category: "PPP/Innovative", items: ["P3 Hospitals", "Tax Increment Financing (TIF)", "District Energy PPP"]}
+            ]
+        },
+        diaspora: [
+            {
+                market: "South Asian", 
+                id: "diaspora-sa",
+                links: [
+                    { corridor: "Queen Street Health & Life Sciences Corridor", opportunity: "Leading global MedTech innovation by creating culturally-competent digital health platforms and data models." },
+                    { corridor: "Southwest Advanced Manufacturing & CleanTech Gateway", opportunity: "Building bilateral trade partnerships for advanced manufacturing components and green technology." },
+                    { corridor: "Northwest HQ & Logistics District", opportunity: "Catalyzing FinTech innovation by linking Brampton's tech scene with established and emerging markets in South Asia." }
+                ]
+            },
+            {
+                market: "African & Caribbean", 
+                id: "diaspora-ac",
+                links: [
+                    { corridor: "Queen Street Health & Life Sciences Corridor", opportunity: "Pioneering research into health outcomes specific to these communities and attracting specialized medical talent." },
+                    { corridor: "Brampton East Food & Supply Chain Corridor", opportunity: "Developing new food products for domestic and export markets, leveraging authentic cultural expertise." },
+                    { corridor: "Downtown Innovation & Entertainment Core", opportunity: "Fostering creative industries by investing in diaspora-led digital media, music, and entertainment ventures." }
+                ]
+            },
+             {
+                market: "Filipino & Southeast Asian", 
+                id: "diaspora-sea",
+                links: [
+                    { corridor: "Queen Street Health & Life Sciences Corridor", opportunity: "Creating a global talent pipeline for healthcare professionals and collaborating on health-tech solutions." },
+                    { corridor: "Downtown Innovation & Entertainment Core", opportunity: "Supporting a vibrant ecosystem for digital creative and entrepreneurial talent." }
+                ]
+            },
+            {
+                market: "East Asian", 
+                id: "diaspora-ea",
+                links: [
+                    { corridor: "Southwest Advanced Manufacturing & CleanTech Gateway", opportunity: "Forming two-way investment channels for EV/robotics and automation technologies." },
+                    { corridor: "Northwest HQ & Logistics District", opportunity: "Tapping into global talent pools for FinTech and establishing export opportunities for Brampton-based software firms." }
+                ]
+            },
+            {
+                market: "European", 
+                id: "diaspora-eu",
+                links: [
+                    { corridor: "Southwest Advanced Manufacturing & CleanTech Gateway", opportunity: "Leveraging long-standing expertise in skilled trades and manufacturing to attract investment in next-generation industry." },
+                    { corridor: "Brampton East Food & Supply Chain Corridor", opportunity: "Modernizing traditional food production through technology and creating new export channels." }
+                ]
+            },
+            {
+                market: "Latin American", 
+                id: "diaspora-la",
+                links: [
+                     { corridor: "Southwest Advanced Manufacturing & CleanTech Gateway", opportunity: "Attracting investment in CleanTech and sustainable manufacturing." },
+                       { corridor: "Brampton East Food & Supply Chain Corridor", opportunity: "Creating strategic partnerships for agri-tech and opening new export markets for Brampton's food processing sector." }
+                ]
+            },
+            {
+                market: "Middle Eastern & North African (MENA)", 
+                id: "diaspora-mena",
+                links: [
+                       { corridor: "Northwest HQ & Logistics District", opportunity: "Establishing trade and investment links in logistics and finance technology." },
+                       { corridor: "Downtown Innovation & Entertainment Core", opportunity: "Fostering a growing community of tech entrepreneurs and startups." }
+                ]
+            },
+            {
+                market: "Indigenous Peoples", 
+                id: "diaspora-ind",
+                links: [
+                       { corridor: "Southwest Advanced Manufacturing & CleanTech Gateway", opportunity: "Partnering on Indigenous-led innovation in environmental stewardship and CleanTech." },
+                       { corridor: "Downtown Innovation & Entertainment Core", opportunity: "Supporting and amplifying Indigenous arts, culture, and creative entrepreneurship." }
+                ]
+            }
+        ]
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const state = {
+            activeCorridor: null,
+            filters: {
+                horizon: '1y',
+                corridor: 'all'
+            }
+        };
+
+        const corridorFilter = document.getElementById('corridor-filter');
+        data.corridors.forEach(c => {
+            const option = document.createElement('option');
+            option.value = c.name;
+            option.textContent = c.name;
+            corridorFilter.appendChild(option);
+        });
+        
+        const renderCorridorDetails = (corridorName) => {
+            const content = document.getElementById('corridor-content');
+            const nameEl = document.getElementById('corridor-name');
+            const narrativeTitle = document.getElementById('narrative-title');
+            const narrativeText = document.getElementById('narrative-text');
+            const corridor = data.corridors.find(c => c.name === corridorName);
+
+            if (!corridor) {
+                nameEl.textContent = 'All Corridors Overview';
+                content.innerHTML = `<p style="color: var(--color-text-secondary);">Showing aggregated data for all innovation corridors. Select a region on the map for specific details.</p>`;
+                narrativeTitle.textContent = "Brampton's Triad of Innovation";
+                narrativeText.textContent = "An integrated ecosystem of six distinct corridors, each designed to foster growth, attract investment, and build a world-class talent pipeline in strategic sectors. Together, they form the foundation of Brampton's future as a global city of applied innovation.";
+                return;
+            }
+            nameEl.textContent = corridor.name;
+            narrativeTitle.textContent = corridor.name;
+            narrativeText.textContent = corridor.narrative;
+            content.innerHTML = `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div><h4 class="font-semibold" style="color: var(--color-primary);">Anchor Institution</h4><p>${corridor.anchor}</p></div>
+                    <div><h4 class="font-semibold" style="color: var(--color-primary);">Specialization</h4><p class="text-sm">${corridor.specialization.join(', ')}</p></div>
+                    <div class="sm:col-span-2"><h4 class="font-semibold" style="color: var(--color-primary);">Key Projects</h4><ul class="list-disc list-inside text-sm">${corridor.key_projects.map(p => `<li>${p}</li>`).join('')}</ul></div>
+                </div>`;
+        };
+
+        const renderKPIs = () => {
+            const container = document.getElementById('kpi-container');
+            const textColor = getComputedStyle(document.documentElement).getPropertyValue('--color-text-primary').trim();
+            
+            const horizonKPIs = data.kpis.filter(kpi => kpi.horizons.includes(state.filters.horizon));
+
+            let html = '';
+            
+            const renderKpiHtml = (kpi) => {
+                const percentage = kpi.invert ? 100 - ((kpi.current - kpi.target) / (kpi.baseline - kpi.target) * 100) : (kpi.current - kpi.baseline) / (kpi.target - kpi.baseline) * 100;
+                const circumference = 26 * 2 * Math.PI;
+                const offset = circumference - (Math.max(0, Math.min(percentage, 100)) / 100) * circumference;
+                const valueLabel = state.filters.horizon === '90d' || state.filters.horizon === '1y' ? 'Current' : 'Forecast';
+                return `
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="font-semibold text-sm sm:text-base">${kpi.metric}</p>
+                        <p class="text-xs sm:text-sm" style="color: var(--color-text-secondary);">Target: ${kpi.target.toLocaleString()}${kpi.metric.includes('%') || kpi.metric.includes('Vol.') ? '' : ''}${kpi.metric.includes('%') ? '%' : ''} | ${valueLabel}: <span style="color: var(--color-text-primary);" class="font-bold">${kpi.current.toLocaleString()}${kpi.metric.includes('%') || kpi.metric.includes('Vol.') ? '' : ''}${kpi.metric.includes('%') ? '%' : ''}</span></p>
+                    </div>
+                     <svg class="w-16 h-16 transform -rotate-90"><circle class="kpi-gauge-bg" stroke-width="5" fill="transparent" r="26" cx="32" cy="32"/><circle class="kpi-gauge-fg" stroke-width="5" stroke-dasharray="${circumference}" stroke-dashoffset="${offset}" stroke-linecap="round" fill="transparent" r="26" cx="32" cy="32"/><text x="50%" y="50%" text-anchor="middle" fill="${textColor}" font-size="12" dy=".3em" transform="rotate(90 32,32)">${Math.round(percentage)}%</text></svg>
+                </div>`;
+            };
+
+            if (state.filters.corridor === 'all') {
+                const groupedByCorridor = horizonKPIs.reduce((acc, kpi) => {
+                    const corridorName = kpi.corridors[0];
+                    if (!acc[corridorName]) {
+                        acc[corridorName] = [];
+                    }
+                    acc[corridorName].push(kpi);
+                    return acc;
+                }, {});
+
+                for (const corridorName in groupedByCorridor) {
+                    html += `<h4 class="font-bold text-sm pt-4 border-b border-gray-300 pb-1 mb-2" style="color: var(--color-primary);">${corridorName}</h4>`;
+                    html += groupedByCorridor[corridorName].map(renderKpiHtml).join('');
+                }
+            } else {
+                const corridorKPIs = horizonKPIs.filter(kpi => kpi.corridors.includes(state.filters.corridor));
+                 if (corridorKPIs.length > 0) {
+                    html = corridorKPIs.map(renderKpiHtml).join('');
+                }
+            }
+            
+            if (!html) {
+                container.innerHTML = `<p style="color: var(--color-text-secondary);">No specific KPIs for this selection.</p>`;
+            } else {
+                container.innerHTML = html;
+            }
+        };
+        
+        const renderPriorities = () => {
+            const list = document.getElementById('priorities-list');
+            const title = document.getElementById('priorities-title');
+            const horizon = state.filters.horizon;
+            let items = [];
+            
+            if (horizon === '90d' || horizon === '1y') {
+                title.innerHTML = `<svg class="w-6 h-6" style="color: var(--color-primary);" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15.59 14.37a6 6 0 01-5.84 7.38v-4.8m5.84-2.58a14.98 14.98 0 006.16-12.12A14.98 14.98 0 009.63 2.25c-2.59 1.9-3.97 4.88-3.97 8.25 0 1.48.31 2.88.87 4.14m6.16-12.12a14.98 14.98 0 015.84 7.38m-5.84-7.38a14.98 14.98 0 00-5.84 7.38m5.84-7.38L15.59 14.37m0 0l4.242 4.242" /></svg> Quick Win Opportunities`;
+                items = data.quickWins;
+            } else {
+                title.innerHTML = `<svg class="w-6 h-6" style="color: var(--color-primary);" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" /></svg> Strategic Milestones`;
+                items = data.strategicMilestones.filter(item => item.horizon === horizon);
+            }
+            
+            const filteredItems = state.filters.corridor === 'all' ? items : items.filter(item => item.corridor === state.filters.corridor);
+
+            if (filteredItems.length === 0) { 
+                list.innerHTML = `<div style="color: var(--color-text-secondary);">No specific items for this selection.</div>`; 
+                return; 
+            }
+            
+            list.innerHTML = filteredItems.map(item => {
+                const contentId = `${item.id}-content`;
+                 return `
+                <div style="background-color: var(--color-secondary);">
+                    <button onclick="toggleAccordion('${contentId}')" class="w-full text-left p-3 font-bold flex justify-between items-center" style="color: var(--color-primary);">
+                        <span>${item.project}</span>
+                        <svg id="${contentId}-arrow" class="w-5 h-5 transition-transform" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
+                    </button>
+                    <div id="${contentId}" class="accordion-content">
+                        <div class="p-3 border-t text-sm" style="border-color: var(--color-border);">
+                            <p class="font-semibold" style="color: var(--color-text-primary);">Objective:</p>
+                            <p class="mb-2" style="color: var(--color-text-secondary);">${item.objective}</p>
+                            <p class="font-semibold" style="color: var(--color-text-primary);">Expected Impact:</p>
+                            <p style="color: var(--color-primary);">${item.impact}</p>
+                        </div>
+                    </div>
+                </div>`
+            }).join('');
+        };
+
+
+        const renderRiskHeatmap = () => {
+            const impactOrder = { 'Low': 2, 'Medium': 1, 'High': 0 };
+            const likelihoodOrder = { 'Low': 0, 'Medium': 1, 'High': 2 };
+            const colors = [['bg-yellow-400', 'bg-red-400', 'bg-red-500'],['bg-green-400', 'bg-yellow-400', 'bg-red-400'],['bg-green-300', 'bg-green-400', 'bg-yellow-400']];
+            const impactLevels = ['High', 'Medium', 'Low'];
+            const likelihoodLevels = ['Low', 'Medium', 'High'];
+            let cells = Array(3).fill(null).map(() => Array(3).fill(null).map(() => []));
+
+            const filteredRisks = data.risks.filter(risk => {
+                const horizonMatch = risk.horizons.includes(state.filters.horizon);
+                const corridorMatch = state.filters.corridor === 'all' || risk.corridors.includes('all') || risk.corridors.includes(state.filters.corridor);
+                return corridorMatch && horizonMatch;
+            });
+            
+            filteredRisks.forEach(risk => {
+                const impactIdx = impactOrder[risk.impact];
+                const likeIdx = likelihoodOrder[risk.likelihood];
+                if (impactIdx !== undefined && likeIdx !== undefined) cells[impactIdx][likeIdx].push(risk);
+            });
+            const rows = [document.getElementById('risk-row-high'), document.getElementById('risk-row-medium'), document.getElementById('risk-row-low')];
+            rows.forEach(row => row.innerHTML = '');
+            cells.forEach((row, i) => {
+                row.forEach((cellRisks, j) => {
+                    const cell = document.createElement('div');
+                    cell.className = `risk-heatmap-cell h-12 rounded-lg flex items-center justify-center font-bold text-lg sm:text-xl text-gray-900 ${colors[i][j]} cursor-pointer hover:ring-2 hover:ring-offset-2 ring-indigo-500 transition-all`;
+                    cell.textContent = cellRisks.length;
+                    cell.dataset.impact = impactLevels[i]; cell.dataset.likelihood = likelihoodLevels[j]; cell.title = `${cellRisks.length} risk(s) - Click to see details`;
+                    rows[i].appendChild(cell);
+                });
+            });
+        };
+        
+        const renderFinance = () => {
+            const horizon = state.filters.horizon;
+            const fundingData = data.finance[horizon];
+            document.getElementById('funding-chart-title').textContent = `Funding Mix (${horizonMap[horizon]} Projection)`;
+            
+            document.getElementById('finance-details').innerHTML = data.finance.sources.map(source => {
+                const categoryData = fundingData.find(cat => cat.category === source.category);
+                return `<div><h4 class="font-semibold text-lg">${source.category} <span style="color: var(--color-primary);">${categoryData.share}%</span></h4><p class="text-sm" style="color: var(--color-text-secondary);">${source.items.join(' & ')}</p></div>`
+            }).join('');
+            
+            const ctx = document.getElementById('funding-chart').getContext('2d');
+            if(window.fundingChart instanceof Chart) window.fundingChart.destroy();
+            
+            const isDark = document.body.classList.contains('dark-theme');
+            const legendColor = isDark ? '#e0e0e0' : '#1f2937';
+
+            window.fundingChart = new Chart(ctx, {
+                type: 'doughnut', data: { labels: fundingData.map(f => f.category), datasets: [{ data: fundingData.map(f => f.share), backgroundColor: ['#6366f1', '#818cf8', '#a5b4fc'], borderColor: isDark ? '#0a102a' : '#f3f4f6', borderWidth: 4 }] },
+                options: { responsive: true, plugins: { legend: { position: 'bottom', labels: {color: legendColor} } } }
+            });
+        };
+        
+        const renderDiasporaLinks = () => {
+            const container = document.getElementById('diaspora-modal-content');
+            const corridor = data.corridors.find(c => c.name === state.activeCorridor);
+            const narrativeEl = document.getElementById('diaspora-narrative');
+            if (corridor) {
+                narrativeEl.innerHTML = `For the <span class="font-bold" style="color: var(--color-text-primary);">${corridor.name}</span>, ${corridor.diaspora_narrative}`;
+            } else {
+                narrativeEl.innerHTML = "Brampton's greatest strength is its global diaspora. These networks are vital two-way bridges for trade, talent, and investment across all innovation corridors.";
+            }
+
+            container.innerHTML = data.diaspora.map(group => {
+                const contentId = `${group.id}-content`;
+                return `
+                <div class="rounded-lg" style="background-color: var(--color-secondary);">
+                    <button onclick="toggleAccordion('${contentId}')" class="w-full text-left p-4 font-bold text-lg flex justify-between items-center" style="color: var(--color-primary);">
+                        <span>${group.market}</span>
+                        <svg id="${contentId}-arrow" class="w-5 h-5 transition-transform" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
+                    </button>
+                    <div id="${contentId}" class="accordion-content">
+                        <div class="p-4 border-t" style="border-color: var(--color-border);">
+                            <ul class="space-y-2">
+                                ${group.links.map(link => {
+                                    const isHighlighted = state.activeCorridor && state.activeCorridor === link.corridor;
+                                    return `
+                                    <li class="${isHighlighted ? 'p-2 rounded-md' : ''}" style="${isHighlighted ? 'background-color: var(--color-primary-hover); color: white;' : ''}">
+                                        <p class="font-semibold text-sm" style="${isHighlighted ? 'color: white;' : 'color: var(--color-text-primary);'}">${link.corridor}</p>
+                                        <p class="text-xs pl-2 border-l-2" style="${isHighlighted ? 'color: #e0e7ff; border-color: white;' : 'color: var(--color-primary); border-color: var(--color-primary);'}">${link.opportunity}</p>
+                                    </li>
+                                `}).join('')}
+                            </ul>
+                        </div>
+                    </div>
+                </div>`
+            }).join('');
+        };
+        
+        const renderTalentPipeline = () => {
+            const corridor = data.corridors.find(c => c.name === state.activeCorridor);
+            const narrativeEl = document.getElementById('talent-narrative');
+            if (corridor) {
+                narrativeEl.textContent = corridor.talent_narrative;
+            } else {
+                narrativeEl.textContent = "Brampton's integrated talent pipeline ensures a steady flow of skilled graduates ready to fuel innovation across all six corridors, from foundational applied learning to specialized post-graduate research.";
+            }
+        };
+
+        const retentionSlider = document.getElementById('retention-slider');
+        const investmentSlider = document.getElementById('investment-slider');
+        const runSimulation = () => {
+            const retention = parseInt(retentionSlider.value);
+            const investment = parseInt(investmentSlider.value);
+            document.getElementById('retention-value').textContent = `${retention}%`;
+            document.getElementById('investment-value').textContent = `$${investment}M`;
+
+            const activeCorridor = data.corridors.find(c => c.name === state.activeCorridor);
+            let startupMultiplier = 1.0;
+            let vacancyMultiplier = 1.0;
+            let explanationText = "This simulator models the potential impact of key strategic levers across all corridors. ";
+
+            if (activeCorridor && activeCorridor.simulationFactors) {
+                startupMultiplier = activeCorridor.simulationFactors.startupMultiplier;
+                vacancyMultiplier = activeCorridor.simulationFactors.vacancyMultiplier;
+                explanationText = `This simulation models the potential impact of investment specifically within the <span class="font-bold" style="color: var(--color-text-primary);">${activeCorridor.name}</span>. `;
+            }
+            document.getElementById('simulator-explanation').innerHTML = explanationText + "Use the sliders to explore how targeted investments in <span class='font-bold'>talent retention</span> and <span class='font-bold'>R&D</span> can accelerate growth."
+
+            const baseRetention = 50; // Using a fixed target from the old global KPI for simulation
+            const baseInvestment = 500; // Using a fixed target for simulation
+
+            const retentionFactor = retention / baseRetention;
+            const investmentFactor = investment / baseInvestment;
+            
+            const newStartups = Math.round(100 * retentionFactor * investmentFactor * startupMultiplier); // Using old global target as base
+            const newVacancy = Math.max(5, 18 - (8 * investmentFactor * vacancyMultiplier)); // Using old global baseline as base
+
+            document.getElementById('scenario-output').innerHTML = `
+                <div>
+                    <p class="text-sm" style="color: var(--color-text-secondary);">New Startups Target</p>
+                    <p class="font-bold text-2xl">${newStartups.toLocaleString()}</p>
+                </div>
+                <div>
+                    <p class="text-sm" style="color: var(--color-text-secondary);">New Downtown Vacancy</p>
+                    <p class="font-bold text-2xl">${newVacancy.toFixed(1)}%</p>
+                </div>
+            `;
+        };
+
+        retentionSlider.addEventListener('input', runSimulation);
+        investmentSlider.addEventListener('input', runSimulation);
+        
+        const updateDashboard = () => { 
+            renderCorridorDetails(state.activeCorridor); 
+            renderKPIs();
+            renderPriorities(); 
+            runSimulation();
+            renderDiasporaLinks();
+            renderTalentPipeline();
+            renderRiskHeatmap();
+            renderFinance();
+            generateComms(document.querySelector('#comms-modal .filter-btn.active').onclick.toString().includes('investor') ? 'investor' : 'council');
+        };
+
+        document.getElementById('map-container').addEventListener('click', (e) => {
+            const region = e.target.closest('.map-region'); if (!region) return;
+            document.querySelectorAll('.map-region.active').forEach(el => el.classList.remove('active'));
+            region.classList.add('active');
+            state.activeCorridor = region.dataset.corridor; corridorFilter.value = state.activeCorridor; state.filters.corridor = state.activeCorridor;
+            updateDashboard();
+        });
+
+        document.getElementById('risk-heatmap-container').addEventListener('click', (e) => {
+            const cell = e.target.closest('.risk-heatmap-cell'); if (!cell || cell.textContent === '0') return;
+            const impact = cell.dataset.impact; const likelihood = cell.dataset.likelihood;
+            
+            const filteredRisks = data.risks.filter(risk => {
+                const horizonMatch = risk.horizons.includes(state.filters.horizon);
+                const corridorMatch = state.filters.corridor === 'all' || risk.corridors.includes('all') || risk.corridors.includes(state.filters.corridor);
+                return horizonMatch && corridorMatch;
+            });
+
+            const relevantRisks = filteredRisks.filter(r => r.impact === impact && r.likelihood === likelihood);
+            document.getElementById('risk-modal-title').textContent = `Risks: ${impact} Impact / ${likelihood} Likelihood`;
+            
+            let modalHtml = '';
+            if (state.filters.corridor === 'all') {
+                const groupedRisks = relevantRisks.reduce((acc, risk) => {
+                    const corridorName = risk.corridors.includes('all') ? 'City-Wide Risks' : risk.corridors[0];
+                    if (!acc[corridorName]) {
+                        acc[corridorName] = [];
+                    }
+                    acc[corridorName].push(risk);
+                    return acc;
+                }, {});
+
+                for (const corridorName in groupedRisks) {
+                    modalHtml += `<h4 class="font-bold text-sm pt-4 border-b border-gray-300 pb-1 mb-2" style="color: var(--color-primary);">${corridorName}</h4>`;
+                    modalHtml += groupedRisks[corridorName].map(risk => 
+                        `<div class="p-3 rounded-lg" style="background-color: var(--color-secondary);"><h3 class="font-bold text-lg" style="color: var(--color-primary);">${risk.risk}</h3><p class="text-sm"><span class="font-semibold" style="color: var(--color-text-secondary);">Mitigation:</span> ${risk.mitigation}</p></div>`
+                    ).join('');
+                }
+            } else {
+                modalHtml = relevantRisks.map(risk => 
+                    `<div class="p-3 rounded-lg" style="background-color: var(--color-secondary);"><h3 class="font-bold text-lg" style="color: var(--color-primary);">${risk.risk}</h3><p class="text-sm"><span class="font-semibold" style="color: var(--color-text-secondary);">Mitigation:</span> ${risk.mitigation}</p></div>`
+                ).join('');
+            }
+
+            document.getElementById('risk-modal-content').innerHTML = modalHtml;
+            openModal('risk-details-modal');
+        });
+
+        document.getElementById('filters').addEventListener('click', (e) => {
+             if (e.target.dataset.filter === 'horizon') {
+                 document.querySelectorAll('[data-filter="horizon"].active').forEach(el => el.classList.remove('active'));
+                 e.target.classList.add('active'); state.filters.horizon = e.target.dataset.value;
+                 updateDashboard();
+            }
+        });
+        
+        corridorFilter.addEventListener('change', (e) => {
+            state.filters.corridor = e.target.value; state.activeCorridor = e.target.value === 'all' ? null : e.target.value;
+            document.querySelectorAll('.map-region.active').forEach(el => el.classList.remove('active'));
+            if(state.activeCorridor) document.querySelector(`[data-corridor="${state.activeCorridor}"]`).classList.add('active');
+            updateDashboard();
+        });
+        
+        document.getElementById('copy-comms-btn').addEventListener('click', () => {
+            const output = document.getElementById('comms-output');
+            const textToCopy = output.innerText;
+            const tempTextArea = document.createElement('textarea');
+            tempTextArea.value = textToCopy;
+            document.body.appendChild(tempTextArea);
+            tempTextArea.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempTextArea);
+
+            const btnText = document.getElementById('copy-comms-text');
+            btnText.textContent = 'Copied!';
+            setTimeout(() => {
+                btnText.textContent = 'Copy';
+            }, 2000);
+        });
+        
+        const horizonMap = { '90d': '90-Day', '1y': '1-Year', '5y': '5-Year', '10y': '10-Year' };
+
+        // Theme Toggle Logic
+        const themeToggle = document.getElementById('theme-toggle');
+        const themeIconLight = document.getElementById('theme-icon-light');
+        const themeIconDark = document.getElementById('theme-icon-dark');
+        
+        const applyTheme = (theme) => {
+            if (theme === 'dark') {
+                document.body.classList.add('dark-theme');
+                themeIconLight.classList.add('hidden');
+                themeIconDark.classList.remove('hidden');
+            } else {
+                document.body.classList.remove('dark-theme');
+                themeIconLight.classList.remove('hidden');
+                themeIconDark.classList.add('hidden');
+            }
+            updateDashboard();
+        };
+
+        themeToggle.addEventListener('click', () => {
+            const currentTheme = document.body.classList.contains('dark-theme') ? 'dark' : 'light';
+            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            localStorage.setItem('dashboardTheme', newTheme);
+            applyTheme(newTheme);
+        });
+
+        const initializeDashboard = () => { 
+            const savedTheme = localStorage.getItem('dashboardTheme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            applyTheme(savedTheme);
+        };
+        initializeDashboard();
+    });
+    
+    // --- MODAL & COMMS LOGIC (Global Scope) ---
+    function handleModalClickOutside(event) {
+        if (event.target === this) {
+            closeModal(this.id);
+        }
+    }
+
+    function openModal(modalId) {
+        const modal = document.getElementById(modalId);
+        modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden'; // Prevent background scrolling
+        modal.addEventListener('click', handleModalClickOutside);
+    }
+
+    function closeModal(modalId) {
+        const modal = document.getElementById(modalId);
+        modal.style.display = 'none';
+        document.body.style.overflow = 'auto';
+        modal.removeEventListener('click', handleModalClickOutside);
+    }
+    
+    const infoContent = {
+        map: {
+            title: "About the Interactive Map",
+            content: "This map is a visual filter. Click any of the six innovation corridors to see detailed data, KPIs, and risks specific to that area. Selections here will update the entire dashboard."
+        },
+        kpi: {
+            title: "About Key Performance Indicators",
+            content: "Key Performance Indicators (KPIs) are the core metrics for tracking success. They are fully dynamic and will update to show the specific goals and forecasts based on your selected Corridor and Time Horizon."
+        },
+        funding: {
+            title: "About Investment & Funding",
+            content: "This chart visualizes the strategic funding mix required to achieve the plan's objectives. It shows the projected shift from public to private investment as the corridors mature and de-risk over time."
+        },
+        tools: {
+            title: "About Tools & Simulators",
+            content: "This section provides access to specialized modules for deeper analysis, scenario planning, and stakeholder communication. Each tool uses the currently selected filters to provide contextual insights."
+        }
+    };
+
+    function showInfo(section) {
+        const modalTitle = document.getElementById('info-modal-title');
+        const modalContent = document.getElementById('info-modal-content');
+        
+        if (infoContent[section]) {
+            modalTitle.textContent = infoContent[section].title;
+            modalContent.textContent = infoContent[section].content;
+            openModal('info-modal');
+        }
+    }
+
+    function toggleAccordion(contentId) {
+        const allContents = document.querySelectorAll('.accordion-content');
+        const currentContent = document.getElementById(contentId);
+
+        allContents.forEach(el => {
+            const arrow = document.getElementById(`${el.id}-arrow`);
+            if (el.id !== contentId && el.style.maxHeight) {
+                el.style.maxHeight = null;
+                if(arrow) arrow.style.transform = 'rotate(0deg)';
+            }
+        });
+
+        const arrow = document.getElementById(`${contentId}-arrow`);
+        if (currentContent.style.maxHeight) {
+            currentContent.style.maxHeight = null;
+            if(arrow) arrow.style.transform = 'rotate(0deg)';
+        } else {
+            currentContent.style.maxHeight = currentContent.scrollHeight + "px";
+            if(arrow) arrow.style.transform = 'rotate(180deg)';
+        }
+    }
+
+    function generateComms(type, event) {
+        const output = document.getElementById('comms-output');
+        const corridorName = document.getElementById('corridor-filter').value;
+        const corridor = corridorName !== 'all' ? data.corridors.find(c => c.name === corridorName) : null;
+        const horizonValue = document.querySelector('[data-filter="horizon"].active').dataset.value;
+        const horizonMap = { '90d': '90-Day', '1y': '1-Year', '5y': '5-Year', '10y': '10-Year' };
+        const horizonText = horizonMap[horizonValue];
+        
+        let html = '';
+
+        if (type === 'investor') {
+            html += `<h4 class="font-bold text-lg mb-2" style="color: var(--color-primary);">Investor One-Pager (${horizonText} Outlook)</h4>`;
+            html += `<p class="mb-2"><strong>Opportunity:</strong> Brampton is strategically developing key innovation corridors to become a hub for applied technology, talent, and global enterprise.</p>`;
+            if (corridor) {
+                 html += `<p class="mb-2"><strong>Focus Corridor: ${corridor.name}</strong><br>${corridor.narrative}</p>`;
+            }
+             html += `<strong>${horizonText} Strategic Focus:</strong>`;
+            if (horizonValue === '90d') {
+                html += `<ul class="list-disc list-inside ml-4"><li>Execute on Quick Wins like the HealthTech Sandbox.</li><li>Finalize initial partnerships with anchor institutions.</li></ul>`;
+            } else if (horizonValue === '1y') {
+                html += `<ul class="list-disc list-inside ml-4"><li>Achieve Year 1 KPI targets for WIL Placements and Startups.</li><li>Secure Phase II funding for major projects.</li></ul>`;
+            } else if (horizonValue === '5y') {
+                html += `<ul class="list-disc list-inside ml-4"><li>Reach 5-Year KPI targets including 50% Graduate Retention.</li><li>Complete major capital projects like the TMU Med School.</li></ul>`;
+            } else {
+                html += `<ul class="list-disc list-inside ml-4"><li>Establish Brampton as a globally recognized leader in target sectors.</li><li>Achieve long-term economic diversification and resilience.</li></ul>`;
+            }
+        } else {
+             html += `<h4 class="font-bold text-lg mb-2" style="color: var(--color-primary);">Council Briefing Note (${horizonText} Outlook)</h4>`;
+             if (corridor) {
+                 html += `<p class="mb-2"><strong>Subject:</strong> ${horizonText} update for the ${corridor.name}.</p>`;
+             } else {
+                html += `<p class="mb-2"><strong>Subject:</strong> ${horizonText} update for the Brampton Innovation Triad.</p>`;
+             }
+             html += `<strong>Key Priorities:</strong>`;
+             if (horizonValue === '90d') {
+                html += `<ul class="list-disc list-inside ml-4"><li>Launch community engagement for upcoming pilot projects.</li><li>Address immediate risks related to talent leakage with new incentives.</li></ul>`;
+            } else if (horizonValue === '1y') {
+                html += `<ul class="list-disc list-inside ml-4"><li>Report on Quick Win successes and ROI.</li><li>Mitigate capital shortfall risks through active PPP model development.</li></ul>`;
+            } else if (horizonValue === '5y') {
+                html += `<ul class="list-disc list-inside ml-4"><li>Measure progress against all 5-Year KPIs.</li><li>Ensure inclusive procurement and supplier diversity goals are met.</li></ul>`;
+            } else {
+                html += `<ul class="list-disc list-inside ml-4"><li>Assess long-term impact on graduate retention and private investment.</li><li>Plan for the next generation of innovation infrastructure based on market trends.</li></ul>`;
+            }
+        }
+        output.innerHTML = html;
+        
+        if (event) {
+            document.querySelectorAll('#comms-modal .filter-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+    }
+    </script>
+</body>
+</html>
